@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-t="title">石材用料计算</title>
+<style>
+  :root{
+    --bg:#f6f3ee; --card:#fffdf9; --ink:#2b2621; --muted:#7d7469;
+    --line:#e4ddd2; --accent:#2f6f5e; --accent-soft:#e8f1ed; --warn:#b4462f; --warn-soft:#fdf5f3;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    line-height:1.5; padding:0 14px 28px}
+  .wrap{max-width:640px; margin:0 auto}
+  .sticky{position:sticky; top:0; z-index:9; margin:0 -14px 12px;
+    background:rgba(246,243,238,.95); backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line); padding:9px 14px}
+  .sticky .in{max-width:640px; margin:0 auto; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+  .sticky .n{font-size:24px; font-weight:700; letter-spacing:-.5px; font-variant-numeric:tabular-nums}
+  .sticky .n small{font-size:12px; font-weight:500; color:var(--muted); margin-left:3px}
+  .sticky .tag{font-size:12.5px; color:var(--muted)}
+  .sticky .lang{margin-left:auto; display:flex; gap:5px}
+  .sticky .lang button{padding:4px 9px; font-size:11.5px; border-radius:8px}
+  .sticky .lang button.on{background:var(--accent); color:#fff; border-color:var(--accent); font-weight:700}
+  h1{font-size:19px; margin:4px 0 2px}
+  .sub{color:var(--muted); font-size:13px; margin-bottom:14px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px; margin-bottom:13px}
+  .card > h2{font-size:13.5px; margin:0 0 10px; color:var(--accent); font-weight:700; letter-spacing:.4px}
+  .chips{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px}
+  .chip{padding:7px 12px; border:1px solid var(--line); border-radius:999px; background:#fff; font-size:13px; cursor:pointer; white-space:nowrap}
+  .chip.on{background:var(--accent-soft); border-color:var(--accent); color:var(--accent); font-weight:700}
+  .mat{border:1px solid var(--line); border-radius:12px; padding:11px; background:#fff; margin-bottom:10px}
+  .mat-head{display:flex; gap:8px; align-items:center; margin-bottom:9px}
+  .mat-head .badge{font-size:11.5px; color:#fff; background:var(--accent); border-radius:6px; padding:2px 7px; white-space:nowrap}
+  .mat-head input{flex:1; min-width:0}
+  input[type=text], input[type=number]{width:100%; padding:9px 9px; font-size:15px; border:1px solid var(--line);
+    border-radius:9px; background:#fff; color:var(--ink); font-variant-numeric:tabular-nums}
+  input:focus{outline:2px solid var(--accent-soft); border-color:var(--accent)}
+  select{width:100%; padding:9px 8px; font-size:14px; border:1px solid var(--line); border-radius:9px;
+    background:#fff; color:var(--ink); font-family:inherit}
+  .slab-row{display:grid; grid-template-columns:16px 74px 1fr 1fr 56px 32px; gap:6px; align-items:end; margin-bottom:6px}
+  .slab-row .idx{font-size:11.5px; color:var(--muted); padding-bottom:11px}
+  .slab-row .area{font-size:12px; color:var(--muted); padding-bottom:11px; text-align:right; font-variant-numeric:tabular-nums}
+  .photorow{display:flex; align-items:center; gap:9px; margin:-2px 0 10px 22px}
+  .photorow .ph{font-size:12px; color:var(--accent); border:1px solid var(--line); background:#fff;
+    border-radius:8px; padding:6px 10px; cursor:pointer; white-space:nowrap}
+  .photorow img{width:64px; height:38px; object-fit:cover; border-radius:6px; border:1px solid var(--line)}
+  .photorow .clearbtn{font-size:11.5px; padding:5px 8px; color:var(--warn); border-color:#f0d6cf; background:var(--warn-soft)}
+  .invthumb{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px}
+  .invthumb figure{margin:0; text-align:center}
+  .invthumb img{width:56px; height:36px; object-fit:cover; border-radius:6px; border:1px solid #cfe3da; display:block}
+  .invthumb figcaption{font-size:10px; color:#245448}
+  .field{min-width:0}
+  .field .k{display:block; font-size:11.5px; color:var(--muted); margin-bottom:3px}
+  .piece{display:grid; gap:6px; align-items:end; grid-template-columns:1fr 1fr 1fr 64px 34px;
+    grid-template-areas:"name name name name del" "mat len wid qty qty";
+    padding:9px 8px; border:1px solid var(--line); border-radius:11px; background:#fff; margin-bottom:8px}
+  .piece .f-name{grid-area:name} .piece .f-mat{grid-area:mat}
+  .piece .f-len{grid-area:len} .piece .f-wid{grid-area:wid}
+  .piece .f-qty{grid-area:qty} .piece .f-del{grid-area:del}
+  button{font-family:inherit; font-size:14px; padding:9px 13px; border-radius:10px; cursor:pointer;
+    border:1px solid var(--line); background:#fff; color:var(--ink)}
+  button.primary{background:var(--accent); color:#fff; border-color:var(--accent); font-weight:700}
+  button.ghost{background:transparent; color:var(--muted)}
+  button.del{padding:8px 0; font-size:12.5px; color:var(--warn); border-color:#f0d6cf; background:var(--warn-soft); width:100%}
+  button.small{font-size:12.5px; padding:7px 11px}
+  .res{border:1px solid var(--line); border-radius:12px; padding:11px; background:#fff; margin-bottom:10px}
+  .res h3{font-size:14px; margin:0 0 8px; display:flex; justify-content:space-between; gap:8px; align-items:baseline}
+  .res h3 .stat{font-size:12.5px; font-weight:600}
+  .res h3 .ok{color:var(--accent)} .res h3 .bad{color:var(--warn)}
+  .kv{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:9px}
+  .box{background:#fbf9f5; border:1px solid var(--line); border-radius:10px; padding:8px 10px}
+  .box .bk{font-size:11.5px; color:var(--muted)}
+  .box .bv{font-size:17px; font-weight:600; font-variant-numeric:tabular-nums}
+  .bar-row{display:grid; grid-template-columns:58px 1fr auto; gap:8px; align-items:center; font-size:12px; padding:5px 0; border-top:1px dashed var(--line)}
+  .bar-row:first-of-type{border-top:none}
+  .bar{height:8px; border-radius:4px; background:#eee8dd; overflow:hidden}
+  .bar i{display:block; height:100%; background:var(--accent)}
+  .bar i.low{background:#c9a227}
+  .slabbox{margin-top:10px; border-top:1px dashed var(--line); padding-top:9px}
+  .slabbox .sh{display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:6px; font-variant-numeric:tabular-nums}
+  .slabbox .sh b{font-weight:600}
+  .slabwrap{touch-action:none; user-select:none}
+  .slabwrap svg text{pointer-events:none; user-select:none}
+  .warn{color:var(--warn); font-size:12.5px; margin-top:6px}
+  .inv{background:var(--accent-soft); border:1px solid #cfe3da; border-radius:10px; padding:9px 11px;
+    font-size:12.5px; color:#245448; margin-bottom:9px; line-height:1.6}
+  .tray{display:flex; gap:6px; flex-wrap:wrap; margin-top:7px}
+  .tray button{font-size:12px; padding:6px 10px; border-color:#f0d6cf; background:var(--warn-soft); color:var(--warn)}
+  .hint{font-size:11.5px; color:var(--muted); margin-top:5px}
+  .note{font-size:12px; color:var(--muted); margin-top:9px}
+  pre{white-space:pre-wrap; word-break:break-word; background:#fff; border:1px solid var(--line);
+    border-radius:11px; padding:11px; font-size:12.5px; line-height:1.6; margin:10px 0 8px; overflow:hidden;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .row{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
+  .switch{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink); margin-top:6px}
+  .switch input{width:18px; height:18px}
+  footer{font-size:11.5px; color:var(--muted); text-align:center; padding:8px 0 4px}
+</style>
+</head>
+<body>
+
+<div class="sticky"><div class="in">
+  <span class="n" id="topArea">—<small>sq ft</small></span>
+  <span class="tag" id="topTag"></span>
+  <span class="lang">
+    <button class="on" data-lang-btn="zh">中文</button>
+    <button data-lang-btn="en">English</button>
+  </span>
+</div></div>
+
+<div class="wrap">
+  <h1 data-t="title">石材用料计算</h1>
+  <div class="sub" data-t="sub"></div>
+
+  <div class="card">
+    <h2 data-t="s1"></h2>
+    <div class="chips" id="unitChips">
+      <div class="chip on" data-unit="in" data-t="unit_in">英寸 inch</div>
+      <div class="chip" data-unit="cm" data-t="unit_cm">厘米 cm</div>
+    </div>
+    <div id="mats"></div>
+    <button class="ghost" id="addMat" data-t="add_mat"></button>
+    <div class="note" data-t="note_mats"></div>
+  </div>
+
+  <div class="card">
+    <h2 data-t="s2"></h2>
+    <div id="pieces"></div>
+    <button class="ghost" id="addPiece" data-t="add_piece"></button>
+    <div id="wasteWrap" class="field" style="max-width:190px; margin-top:10px">
+      <span class="k" data-t="waste_k"></span>
+      <input type="number" id="waste" value="10" step="1" min="0" max="40">
+    </div>
+    <label class="switch"><input type="checkbox" id="allowRot" checked><span data-t="rot_lbl"></span></label>
+    <div class="note" data-t="note_pieces"></div>
+  </div>
+
+  <div class="card">
+    <h2 data-t="s3"></h2>
+    <div id="results"></div>
+    <div class="row">
+      <button class="primary" id="copyBtn" data-t="copy"></button>
+      <button class="ghost" id="saveBtn" data-t="save"></button>
+      <button class="ghost" id="openBtn" data-t="open"></button>
+      <button class="ghost" id="dxfBtn" data-t="dxf"></button>
+      <input type="file" id="openFile" accept=".json,application/json" style="display:none">
+      <button class="ghost" id="loadDemo" data-t="demo"></button>
+    </div>
+    <pre id="summary"></pre>
+    <div class="note" data-t="note_res"></div>
+  </div>
+
+  <footer data-t="footer"></footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let LANG = "zh", UNIT = "in", ALLOW_ROTATE = true;
+let mats = [{name:"", slabs:[{code:"", w:"126", h:"63"}]}];
+let rows = [{name:"", mat:0, l:"96", w:"25.5", q:"1"}];
+const layouts = {};      // mi -> {sig, slabs:[{id,code,w,h,placed:[]}], tray:[...]}
+
+/* ---------------- 语言 ---------------- */
+const S = {
+  zh:{
+    title:"石材用料计算", docTitle:"石材用料计算",
+    sub:"录进每种石材实际到手的板，填上厨房、卫生间的台面尺寸。它算出够不够、怎么排最省料、切完剩多少。",
+    s1:"① 石材品种和板", s2:"② 要做的台面", s3:"③ 结果与排版（可手动拖）",
+    unit_in:"英寸 inch", unit_cm:"厘米 cm",
+    add_mat:"＋ 再加一个品种", add_piece:"＋ 再加一块",
+    note_mats:"天然石材每张板尺寸都不一样，按实际量到的尺寸逐张填，别套同一个数。",
+    note_pieces:"L 形拆成两块填，扣掉重叠那一段。台下盆、灶具开孔先按整块算，损耗里留出来。",
+    waste_k:"损耗 %（切割、磨边、开孔吃掉的部分）",
+    rot_lbl:"允许零件转 90°（有纹理方向要求就关掉）",
+    note_res:"排在下面的图可以直接用手指拖：拖到边会自动贴齐，重叠会被退回。点零件角上的 ⟳ 转 90°。算不下的零件在最下面，点它就往板里放。不含锯缝、磨边、挡水条，下单前按排版图复核。",
+    footer:"本地计算，不联网，不上传任何输入。",
+    copy:"复制清单", copied:"已复制 ✓", copyFail:"请长按上面文字复制", demo:"载入示例",
+    matBadge:"品种 ", matName:"石材名称，例如 Calacatta / 卡拉拉白",
+    slabCode:"板号", slabLen:"板长", slabWid:"板宽", slabPlaceholder:"A-01",
+    add_slab:"＋ 加一张板", del_mat:"删除这个品种", del:"删除",
+    p_name:"名称", p_mat:"品种", p_len:"长", p_wid:"宽", p_qty:"数量",
+    p_name_ph:"厨房台面 / 卫生间台面", matN:"品种 ",
+    need:"需要（净）", needWaste:"含 {w}% 损耗", haveS:"现有板", leftS:"切完剩料", useRate:"板面利用率",
+    invTitle:"库存", invLine:"{n} 张 · {a} ft²",
+    invLine2:"用掉 {u} 张，切完剩：完整未动 {k} 张 ＋ 余料 {l} ft²",
+    overview:"库存总览", ovLine:"{n} 张 · {a} ft² → 用 {u} 张，剩 {k} 张完整 ＋ 余料 {l} ft²",
+    stOk:"够 · 用到 {n} 张板", stBad:"不够 · {n} 块切不下", stNoPiece:"这个品种还没有台面", stNoSlab:"还没录这个品种的板",
+    slabN:"板 ", unused:"没用", slabUsed:"{p}% · 剩 {l} ft²",
+    slabHead:"{c} · {w}×{h} {u} · 用掉 {p}%", leftShort:"剩 ",
+    trayTitle:"放不下的零件：", place:"放进板里", placedOk:"已放入", placedNo:"放不下了，得加板",
+    overMsg:"这里放不下，已退回原位。",
+    warnOver:"⚠ 切不下：{n} 块（{names}）。要么再加板，要么把大块缩小。",
+    sumTitle:"石材用料清单", sumNeed:"需要净 {a} ft²，含损耗 {w}% 后 {b} ft²",
+    sumHave:"现有板 {n} 张合计 {a} ft² → {st}", sumInv:"库存变动：用掉 {u} 张，剩完整未动 {k} 张 ＋ 余料 {l} ft²",
+    sumSlab:"{c}: {w}×{h} {u}，用掉 {p}%，剩 {l} ft²",
+    sumOnSlab:"  排在 {c} 上：{items}",
+    piece:"台面", rotDone:"已转 90°", rotNo:"这里转不开，先挪开一点",
+    photo_add:"📷 加板面照片", photo_change:"📷 换张照片", photo_clear:"去掉照片",
+    photo_hint:"照片会当作板面底图，拖零件时能看到真实纹理。传整张板的俯拍，手机横着拍正好。",
+    save:"保存订单", open:"打开订单", saved:"已保存 ✓", loadErr:"这个文件读不出来",
+    dxf:"导出 DXF（CAD）", dxfDone:"DXF 已导出 ✓", dxfHint:"DXF 里每张板一行排开：板边、切块轮廓、零件名和尺寸分在不同图层。",
+    invphotos:"库存照片",
+  },
+  en:{
+    title:"Stone Countertop Calculator", docTitle:"Stone Countertop Calculator",
+    sub:"Enter the slabs you actually have for each stone, then the kitchen and bathroom tops you need. It works out whether you have enough, how to nest it with the least waste, and what is left over.",
+    s1:"① Stone types and slabs", s2:"② Pieces to cut", s3:"③ Result and layout (drag to adjust)",
+    unit_in:"Inch", unit_cm:"Centimetre",
+    add_mat:"＋ Add another stone type", add_piece:"＋ Add another piece",
+    note_mats:"Natural stone slabs are never identical. Enter each slab at the size you actually measured.",
+    note_pieces:"Split an L shape into two pieces and drop the overlap. Count sink and cooktop cut-outs as solid for now and keep them in the waste allowance.",
+    waste_k:"Waste % (kerf, polishing, cut-outs)",
+    rot_lbl:"Allow pieces to rotate 90° (turn off if the vein direction is fixed)",
+    note_res:"Drag the pieces below with a finger: they snap to the slab edges and an overlap is pushed back. Tap the ⟳ corner to rotate 90°. Pieces that do not fit are listed underneath; tap one to drop it in. Kerf, edge profiles and backsplash are not included.",
+    footer:"Runs locally. No connection, nothing uploaded.",
+    copy:"Copy list", copied:"Copied ✓", copyFail:"Long-press the text above to copy", demo:"Load example",
+    matBadge:"Stone ", matName:"Stone name, e.g. Calacatta",
+    slabCode:"Slab ID", slabLen:"Length", slabWid:"Width", slabPlaceholder:"A-01",
+    add_slab:"＋ Add a slab", del_mat:"Delete this stone", del:"Del",
+    p_name:"Name", p_mat:"Stone", p_len:"Length", p_wid:"Width", p_qty:"Qty",
+    p_name_ph:"Kitchen top / Bathroom top", matN:"Stone ",
+    need:"Needed (net)", needWaste:"With {w}% waste", haveS:"In stock", leftS:"Left over", useRate:"Slab usage",
+    invTitle:"Stock", invLine:"{n} slab(s) · {a} ft²",
+    invLine2:"{u} used, left: {k} untouched + {l} ft² offcuts",
+    overview:"Stock overview", ovLine:"{n} slab(s) · {a} ft² → {u} used, {k} untouched + {l} ft² offcuts",
+    stOk:"Enough · uses {n} slab(s)", stBad:"Short · {n} piece(s) do not fit", stNoPiece:"No pieces for this stone yet", stNoSlab:"No slabs entered for this stone",
+    slabN:"Slab ", unused:"unused", slabUsed:"{p}% · {l} ft² left",
+    slabHead:"{c} · {w}×{h} {u} · {p}% used", leftShort:"left ",
+    trayTitle:"Does not fit: ", place:"Place", placedOk:"Placed", placedNo:"No room, add a slab",
+    overMsg:"No room there, moved back.",
+    warnOver:"⚠ Does not fit: {n} piece(s) ({names}). Add a slab or make the big pieces smaller.",
+    sumTitle:"Stone cut list", sumNeed:"Net {a} ft², with {w}% waste {b} ft²",
+    sumHave:"In stock {n} slab(s), {a} ft² → {st}", sumInv:"Stock after cut: {u} used, {k} untouched + {l} ft² offcuts",
+    sumSlab:"{c}: {w}×{h} {u}, {p}% used, {l} ft² left",
+    sumOnSlab:"  On {c}: {items}",
+    piece:"Top", rotDone:"Rotated 90°", rotNo:"No room to rotate here",
+    photo_add:"📷 Add slab photo", photo_change:"📷 Replace photo", photo_clear:"Remove photo",
+    photo_hint:"The photo becomes the slab background, so you see the real texture while dragging. Shoot the whole slab from above, phone in landscape.",
+    save:"Save order", open:"Open order", saved:"Saved ✓", loadErr:"Could not read that file",
+    dxf:"Export DXF (CAD)", dxfDone:"DXF exported ✓", dxfHint:"Slabs sit side by side in the DXF: slab edge, cut outlines and labels on separate layers.",
+    invphotos:"Stock photos",
+  }
+};
+function t(k, vars){
+  let s = (S[LANG] && S[LANG][k] !== undefined) ? S[LANG][k] : (S.zh[k] ?? k);
+  if (vars) for (const key in vars) s = s.replaceAll("{"+key+"}", vars[key]);
+  return s;
+}
+const uLabel = () => LANG === "zh" ? (UNIT === "in" ? "英寸" : "厘米") : (UNIT === "in" ? "in" : "cm");
+const toInch = v => UNIT === "in" ? v : v / 2.54;
+const fmt = (n, d=1) => (Math.round(n*10**d)/10**d).toLocaleString("en-US",{maximumFractionDigits:d});
+
+function applyLang(){
+  document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
+  document.title = t("docTitle");
+  document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll("[data-lang-btn]").forEach(b => b.classList.toggle("on", b.dataset.langBtn === LANG));
+}
+
+/* ---------------- 排版：MaxRects ---------------- */
+function intersect(a,b){ return !(b.x>=a.x+a.w-1e-9 || b.x+b.w<=a.x+1e-9 || b.y>=a.y+a.h-1e-9 || b.y+b.h<=a.y+1e-9); }
+function splitFree(free, used){
+  const out = [];
+  for (const fr of free){
+    if (!intersect(fr, used)){ out.push(fr); continue; }
+    if (used.x > fr.x) out.push({x:fr.x, y:fr.y, w:used.x-fr.x, h:fr.h});
+    if (used.x+used.w < fr.x+fr.w) out.push({x:used.x+used.w, y:fr.y, w:fr.x+fr.w-(used.x+used.w), h:fr.h});
+    if (used.y > fr.y) out.push({x:fr.x, y:fr.y, w:fr.w, h:used.y-fr.y});
+    if (used.y+used.h < fr.y+fr.h) out.push({x:fr.x, y:used.y+used.h, w:fr.w, h:fr.y+fr.h-(used.y+used.h)});
+  }
+  const pruned = [];
+  for (let i=0;i<out.length;i++){
+    let contained = false;
+    for (let j=0;j<out.length;j++){
+      if (i===j) continue;
+      const a = out[i], b = out[j];
+      if (a.x>=b.x-1e-9 && a.y>=b.y-1e-9 && a.x+a.w<=b.x+b.w+1e-9 && a.y+a.h<=b.y+b.h+1e-9){ contained = true; break; }
+    }
+    if (!contained) pruned.push(out[i]);
+  }
+  return pruned;
+}
+function freeRectsOf(slab){
+  let free = [{x:0,y:0,w:slab.w,h:slab.h}];
+  for (const p of slab.placed) free = splitFree(free, p);
+  return free;
+}
+function findSpotIn(free, pc, allowRot){
+  let best = null;
+  const opts = [{w:pc.w, h:pc.h, rot:0}];
+  if (allowRot && Math.abs(pc.w-pc.h) > 1e-9) opts.push({w:pc.h, h:pc.w, rot:1});
+  for (const fr of free){
+    for (const o of opts){
+      if (o.w <= fr.w+1e-9 && o.h <= fr.h+1e-9){
+        const shs = Math.min(fr.w-o.w, fr.h-o.h), lls = Math.max(fr.w-o.w, fr.h-o.h);
+        if (!best || shs < best.shs-1e-9 || (Math.abs(shs-best.shs)<1e-9 && lls < best.lls-1e-9)) best = {x:fr.x, y:fr.y, w:o.w, h:o.h, rot:o.rot, shs, lls};
+      }
+    }
+  }
+  return best;
+}
+function autoPack(pieces, slabsIn, allowRot){
+  const list = [];
+  pieces.forEach(pc => { for (let i=0;i<pc.q;i++) list.push(pc); });
+  list.sort((a,b) => (Math.max(b.w,b.h)*Math.min(b.w,b.h)) - (Math.max(a.w,a.h)*Math.min(a.w,a.h)));
+  const slabs = slabsIn.map(s => ({id:s.id, code:s.code, img:s.img||null, w:s.w, h:s.h, placed:[]}))
+                       .sort((a,b) => (b.w*b.h)-(a.w*a.h));
+  const tray = [];
+  for (const pc of list){
+    let done = false;
+    for (const s of slabs){
+      const spot = findSpotIn(freeRectsOf(s), pc, allowRot);
+      if (spot){ s.placed.push({x:spot.x, y:spot.y, w:spot.w, h:spot.h, name:pc.name}); done = true; break; }
+    }
+    if (!done) tray.push({name:pc.name, w:pc.w, h:pc.h, x:0, y:0});
+  }
+  return {slabs, tray};
+}
+
+/* ---------------- 品种 / 板 ---------------- */
+function renderMats(){
+  const box = $("#mats");
+  box.innerHTML = "";
+  mats.forEach((m, mi) => {
+    const d = document.createElement("div");
+    d.className = "mat";
+    let html = `<div class="mat-head"><span class="badge">${t("matBadge")}${mi+1}</span>
+      <input type="text" placeholder="${t("matName")}" value="${m.name}" data-m="${mi}" data-mk="name"></div>`;
+    m.slabs.forEach((s, si) => {
+      const inW = toInch(parseFloat(s.w)||0), inH = toInch(parseFloat(s.h)||0);
+      html += `<div class="slab-row">
+        <span class="idx">${si+1}</span>
+        <label class="field"><span class="k">${t("slabCode")}</span>
+          <input type="text" value="${s.code||""}" placeholder="${t("slabPlaceholder")}" data-m="${mi}" data-s="${si}" data-sk="code"></label>
+        <label class="field"><span class="k">${t("slabLen")} (${uLabel()})</span>
+          <input type="number" value="${s.w}" step="0.5" data-m="${mi}" data-s="${si}" data-sk="w"></label>
+        <label class="field"><span class="k">${t("slabWid")} (${uLabel()})</span>
+          <input type="number" value="${s.h}" step="0.5" data-m="${mi}" data-s="${si}" data-sk="h"></label>
+        <span class="area">${(inW>0&&inH>0) ? fmt(inW*inH/144,1)+" ft²" : "—"}</span>
+        <button class="del" data-del-slab="${mi}:${si}">${t("del")}</button>
+      </div>` + `
+      <div class="photorow">
+        <label class="ph">${s.img ? t("photo_change") : t("photo_add")}
+          <input type="file" accept="image/*" data-photo="${mi}:${si}" style="display:none"></label>
+        ${s.img ? `<img src="${s.img}" alt="">` : ""}
+        ${s.img ? `<button class="clearbtn" data-del-photo="${mi}:${si}">${t("photo_clear")}</button>` : ""}
+      </div>`;
+    });
+    html += `<button class="ghost small" data-add-slab="${mi}">${t("add_slab")}</button>`;
+    if (mats.length > 1) html += ` <button class="del small" style="width:auto;padding:7px 11px" data-del-mat="${mi}">${t("del_mat")}</button>`;
+    d.innerHTML = html;
+    box.appendChild(d);
+  });
+  box.querySelectorAll("input").forEach(inp => inp.addEventListener("input", e => {
+    const el = e.target;
+    if (el.dataset.mk === "name"){ mats[+el.dataset.m].name = el.value; renderPieces(); recalc(); return; }
+    mats[+el.dataset.m].slabs[+el.dataset.s][el.dataset.sk] = el.value;
+    const s = mats[+el.dataset.m].slabs[+el.dataset.s];
+    const w = toInch(parseFloat(s.w)||0), h = toInch(parseFloat(s.h)||0);
+    const areaEl = el.closest(".slab-row")?.querySelector(".area");
+    if (areaEl) areaEl.textContent = (w>0&&h>0) ? fmt(w*h/144,1)+" ft²" : "—";
+    recalc();
+  }));
+  box.querySelectorAll("[data-add-slab]").forEach(b => b.addEventListener("click", e => {
+    mats[+e.target.dataset.addSlab].slabs.push({code:"", w:"", h:""}); renderMats(); recalc();
+  }));
+  box.querySelectorAll("[data-del-slab]").forEach(b => b.addEventListener("click", e => {
+    const [mi, si] = e.target.dataset.delSlab.split(":").map(Number);
+    mats[mi].slabs.splice(si,1); renderMats(); recalc();
+  }));
+  box.querySelectorAll("input[type=file][data-photo]").forEach(inp => inp.addEventListener("change", async e => {
+    const [mi, si] = e.target.dataset.photo.split(":").map(Number);
+    const f = e.target.files && e.target.files[0];
+    if (!f) { e.target.value = ""; return; }
+    try { mats[mi].slabs[si].img = await shrinkImage(f); renderMats(); recalc(); }
+    catch { flash(t("loadErr")); }
+    e.target.value = "";
+  }));
+  box.querySelectorAll("[data-del-photo]").forEach(b => b.addEventListener("click", e => {
+    const [mi, si] = e.target.dataset.delPhoto.split(":").map(Number);
+    mats[mi].slabs[si].img = null; renderMats(); recalc();
+  }));
+  box.querySelectorAll("[data-del-mat]").forEach(b => b.addEventListener("click", e => {
+    const mi = +e.target.dataset.delMat;
+    mats.splice(mi,1);
+    rows = rows.filter(r => r.mat !== mi).map(r => ({...r, mat: r.mat > mi ? r.mat-1 : r.mat}));
+    Object.keys(layouts).forEach(k => delete layouts[k]);
+    renderMats(); renderPieces(); recalc();
+  }));
+}
+
+function renderPieces(){
+  const box = $("#pieces");
+  box.innerHTML = "";
+  rows.forEach((r, i) => {
+    const d = document.createElement("div");
+    d.className = "piece";
+    const opts = mats.map((m, mi) => `<option value="${mi}" ${r.mat===mi?"selected":""}>${m.name || (t("matN")+(mi+1))}</option>`).join("");
+    d.innerHTML = `
+      <label class="field f-name"><span class="k">${t("p_name")}</span>
+        <input type="text" value="${r.name}" data-i="${i}" data-k="name" placeholder="${t("p_name_ph")}"></label>
+      <label class="field f-mat"><span class="k">${t("p_mat")}</span>
+        <select data-i="${i}" data-k="mat">${opts}</select></label>
+      <label class="field f-len"><span class="k">${t("p_len")} (${uLabel()})</span>
+        <input type="number" value="${r.l}" step="0.1" data-i="${i}" data-k="l"></label>
+      <label class="field f-wid"><span class="k">${t("p_wid")} (${uLabel()})</span>
+        <input type="number" value="${r.w}" step="0.1" data-i="${i}" data-k="w"></label>
+      <label class="field f-qty"><span class="k">${t("p_qty")}</span>
+        <input type="number" value="${r.q}" step="1" min="1" data-i="${i}" data-k="q"></label>
+      <span class="f-del">${rows.length>1 ? `<button class="del" data-del="${i}">${t("del")}</button>` : ""}</span>`;
+    box.appendChild(d);
+  });
+  box.querySelectorAll("input, select").forEach(el => el.addEventListener("input", e => {
+    const el2 = e.target;
+    rows[+el2.dataset.i][el2.dataset.k] = el2.dataset.k === "mat" ? +el2.value : el2.value;
+    recalc();
+  }));
+  box.querySelectorAll("button.del").forEach(b => b.addEventListener("click", e => {
+    rows.splice(+e.target.dataset.del,1); renderPieces(); recalc();
+  }));
+}
+
+/* ---------------- 计算 ---------------- */
+function recalc(){
+  const wRaw = parseFloat($("#waste").value);
+  const waste = Math.max(0, Math.min(40, isFinite(wRaw) ? wRaw : 10));
+  let grandSqft = 0;
+  const resBox = $("#results");
+  resBox.innerHTML = "";
+  const summaryLines = [t("sumTitle")];
+  const invRows = [];
+
+  mats.forEach((m, mi) => {
+    const myPieces = [];
+    let rawSqIn = 0;
+    rows.forEach(r => {
+      if (+r.mat !== mi) return;
+      const l = toInch(parseFloat(r.l)||0), w = toInch(parseFloat(r.w)||0);
+      const q = Math.max(1, Math.round(parseFloat(r.q)||1));
+      if (l>0 && w>0){ myPieces.push({name:r.name||t("piece"), w:l, h:w, q}); rawSqIn += l*w*q; }
+    });
+    const slabsIn = m.slabs
+      .map((s,i) => ({id:i+1, code:s.code||"", img:s.img||null, w: toInch(parseFloat(s.w)||0), h: toInch(parseFloat(s.h)||0)}))
+      .filter(s => s.w>0 && s.h>0);
+
+    const raw = rawSqIn/144;
+    grandSqft += raw;
+    const needWaste = raw * (1 + waste/100);
+    const haveSqft = slabsIn.reduce((a,s)=>a + s.w*s.h/144, 0);
+
+    // 排版结果：签名没变就保留手动拖过的排法
+    const sig = JSON.stringify([slabsIn.map(s=>[s.id,s.code,+s.w.toFixed(3),+s.h.toFixed(3)]),
+                                myPieces.map(p=>[p.name,+p.w.toFixed(3),+p.h.toFixed(3),p.q]), ALLOW_ROTATE, LANG]);
+    if (!layouts[mi] || layouts[mi].sig !== sig){
+      const auto = autoPack(myPieces, slabsIn, ALLOW_ROTATE);
+      layouts[mi] = {sig, slabs: auto.slabs, tray: auto.tray, loose: myPieces};
+    }
+    const lay = layouts[mi];
+    lay.slabs.forEach(sl => { const src = slabsIn.find(x => x.id === sl.id); sl.img = src ? src.img : null; });
+    const slabs = lay.slabs, tray = lay.tray || [];
+    const usedSlabs = slabs.filter(s => s.placed.length > 0);
+    const untouched = slabs.length - usedSlabs.length;
+    const usedFt = slabs.reduce((a,s)=>a + s.placed.reduce((x,p)=>x+p.w*p.h,0)/144, 0);
+    const leftover = Math.max(0, haveSqft - usedFt);
+    const ok = myPieces.length > 0 && tray.length === 0;
+    const name = m.name || (t("matN")+(mi+1));
+
+    let stat, statCls;
+    if (!myPieces.length){ stat = t("stNoPiece"); statCls = ""; }
+    else if (!slabsIn.length){ stat = t("stNoSlab"); statCls = "bad"; }
+    else if (ok){ stat = t("stOk",{n: usedSlabs.length}); statCls = "ok"; }
+    else { stat = t("stBad",{n: tray.length}); statCls = "bad"; }
+
+    const el = document.createElement("div");
+    el.className = "res";
+    let html = `<h3><span>${name}</span><span class="stat ${statCls}">${stat}</span></h3>`;
+    if (slabsIn.length){
+      const thumbs = slabs.filter(s => s.img).map(s => `<figure><img src="${s.img}" alt=""><figcaption>${s.code||(""+s.id)}</figcaption></figure>`).join("");
+      html += `<div class="inv"><b>${t("invTitle")}</b> ${t("invLine",{n:slabsIn.length, a:fmt(haveSqft,1)})}<br>
+        ${t("invLine2",{u:usedSlabs.length, k:untouched, l:fmt(leftover,1)})}
+        ${thumbs ? `<div class="invthumb">${thumbs}</div>` : ""}</div>`;
+    }
+    const rate = haveSqft > 0 && usedSlabs.length ? (usedFt / usedSlabs.reduce((a,s)=>a+s.w*s.h/144,0) * 100) : 0;
+    html += `<div class="kv">
+      <div class="box"><div class="bk">${t("need")}</div><div class="bv">${fmt(raw,2)} ft²</div></div>
+      <div class="box"><div class="bk">${t("needWaste",{w:waste})}</div><div class="bv">${fmt(needWaste,2)} ft²</div></div>
+      <div class="box"><div class="bk">${t("haveS")}</div><div class="bv">${slabsIn.length} · ${fmt(haveSqft,1)} ft²</div></div>
+      <div class="box"><div class="bk">${t("useRate")}</div><div class="bv">${rate ? fmt(rate,0)+"%" : "—"}</div></div>
+    </div>`;
+
+    // 每张板的排版图
+    slabs.forEach((s, si) => {
+      const usedA = s.placed.reduce((x,p)=>x+p.w*p.h,0);
+      const pct = s.w*s.h ? usedA/(s.w*s.h)*100 : 0;
+      const lbl = s.code || (t("slabN")+s.id);
+      html += `<div class="slabbox">
+        <div class="sh"><b>${t("slabHead",{c:lbl, w:fmt(s.w,1), h:fmt(s.h,1), u:uLabel(), p:pct.toFixed(0)})}</b>
+          <span>${t("leftShort")}${fmt((s.w*s.h-usedA)/144,1)} ft²</span></div>
+        <div class="slabwrap" data-mi="${mi}" data-si="${si}">${slabSvg(s, mi, si)}</div>
+      </div>`;
+    });
+    // 兜里放不下的
+    if (tray.length){
+      html += `<div class="warn">${t("trayTitle")}</div><div class="tray">` +
+        tray.map((p,i)=>`<button data-place="${mi}:${i}">${t("place")} · ${p.name} ${fmt(p.w,1)}×${fmt(p.h,1)}</button>`).join("") +
+        `</div><div class="warn">${t("warnOver",{n:tray.length, names:[...new Set(tray.map(p=>p.name))].join(LANG==="zh"?"、":", ")})}</div>`;
+    }
+    html += `<div class="hint">${t("note_res")}</div>`;
+    el.innerHTML = html;
+    resBox.appendChild(el);
+    invRows.push({name, n:slabsIn.length, have:haveSqft, used:usedSlabs.length, untouched, leftover});
+
+    summaryLines.push("");
+    summaryLines.push(`【${name}】`);
+    rows.forEach(r => {
+      if (+r.mat !== mi) return;
+      const l = parseFloat(r.l)||0, w = parseFloat(r.w)||0, q = Math.max(1, Math.round(parseFloat(r.q)||1));
+      if (l>0&&w>0) summaryLines.push(`  ${r.name||t("piece")} ${fmt(l,2)}×${fmt(w,2)} ${uLabel()} ×${q} = ${fmt(l*w*q/144,2)} ft²`);
+    });
+    summaryLines.push("  " + t("sumNeed",{a:fmt(raw,2), w:waste, b:fmt(needWaste,2)}));
+    summaryLines.push("  " + (slabsIn.length ? t("sumHave",{n:slabsIn.length, a:fmt(haveSqft,1), st:stat}) : stat));
+    if (slabsIn.length) summaryLines.push("  " + t("sumInv",{u:usedSlabs.length, k:untouched, l:fmt(leftover,1)}));
+    slabs.forEach(s => {
+      const usedA = s.placed.reduce((x,p)=>x+p.w*p.h,0);
+      if (!usedA) return;
+      summaryLines.push("  " + t("sumSlab",{c:s.code||(t("slabN")+s.id), w:fmt(s.w,1), h:fmt(s.h,1), u:uLabel(),
+        p:(usedA/(s.w*s.h)*100).toFixed(0), l:fmt((s.w*s.h-usedA)/144,1)}));
+      summaryLines.push(t("sumOnSlab",{c:s.code||(t("slabN")+s.id),
+        items:s.placed.map(p=>`${p.name} ${fmt(p.w,1)}×${fmt(p.h,1)}`).join(LANG==="zh"?"、":", ")}));
+    });
+  });
+
+  if (invRows.length){
+    const ov = document.createElement("div");
+    ov.className = "res";
+    ov.innerHTML = `<h3><span>${t("overview")}</span><span class="stat">${invRows.reduce((a,r)=>a+r.n,0)} / ${fmt(invRows.reduce((a,r)=>a+r.have,0),1)} ft²</span></h3>` +
+      invRows.map(r => `<div class="bar-row" style="grid-template-columns:1fr auto">
+        <span>${r.name}</span>
+        <span>${t("ovLine",{n:r.n, a:fmt(r.have,1), u:r.used, k:r.untouched, l:fmt(r.leftover,1)})}</span></div>`).join("");
+    resBox.insertBefore(ov, resBox.firstChild);
+  }
+
+  const netLabel = LANG === "zh" ? "全部台面净 " : "all tops net ";
+  $("#topArea").innerHTML = `${netLabel}${fmt(grandSqft,2)}<small>sq ft</small>`;
+  $("#topTag").textContent = grandSqft>0 ? (LANG==="zh"
+      ? `· 含 ${waste}% 损耗约 ${fmt(grandSqft*(1+waste/100),1)} ft²`
+      : `· with ${waste}% waste ≈ ${fmt(grandSqft*(1+waste/100),1)} ft²`) : "";
+  $("#summary").textContent = summaryLines.join("\n");
+}
+
+/* ---------------- 排版图 ---------------- */
+function slabSvg(s, mi, si){
+  const W = 300, k = W / s.w, H = Math.max(40, s.h*k);
+  const hasImg = !!s.img;
+  let body = `<rect x="0" y="0" width="${W}" height="${H.toFixed(1)}" fill="#f3f0e9" stroke="#cfc6b8" stroke-width="1"/>`;
+  if (hasImg) body += `<image href="${s.img}" x="0" y="0" width="${W}" height="${H.toFixed(1)}" preserveAspectRatio="none" style="pointer-events:none"/>`;
+  s.placed.forEach((r, pi) => {
+    const x = r.x*k, y = r.y*k, w = r.w*k, h = r.h*k;
+    const cx = x + w/2, cy = y + h/2;
+    body += `<g class="pc" data-mi="${mi}" data-si="${si}" data-pi="${pi}" style="cursor:grab">` +
+      `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${hasImg ? 'rgba(47,111,94,0.22)' : '#dfece6'}" stroke="#17453a" stroke-width="1.6"/>` +
+      (w > 46 && h > 18
+        ? `<text x="${cx.toFixed(1)}" y="${(cy+3).toFixed(1)}" font-size="10" font-weight="600" fill="#0f3529" text-anchor="middle" style="paint-order:stroke;stroke:#fbf9f4;stroke-width:3px;stroke-linejoin:round">${String(r.name||"").slice(0,12).replace(/[<>&]/g,"")}</text>`
+        : "") +
+      (w > 30 && h > 26
+        ? `<g class="rot" data-mi="${mi}" data-si="${si}" data-pi="${pi}" style="cursor:pointer">` +
+          `<circle cx="${(x+w-14).toFixed(1)}" cy="${(y+14).toFixed(1)}" r="11" fill="#fff" stroke="#17453a" stroke-width="1.2"/>` +
+          `<text x="${(x+w-14).toFixed(1)}" y="${(y+18).toFixed(1)}" font-size="13" fill="#17453a" text-anchor="middle">⟳</text></g>`
+        : "") +
+      `</g>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H.toFixed(1)}" width="100%" preserveAspectRatio="xMidYMid meet" style="display:block;border-radius:8px">${body}</svg>`;
+}
+
+/* ---------------- 拖拽 / 旋转 / 放入 ---------------- */
+let drag = null;
+function overlaps(slab, skipIdx, x, y, w, h){
+  return slab.placed.some((p, i) => i !== skipIdx && !(x + w <= p.x + 0.05 || p.x + p.w <= x + 0.05 || y + h <= p.y + 0.05 || p.y + p.h <= y + 0.05));
+}
+document.addEventListener("pointerdown", e => {
+  const rotEl = e.target.closest(".rot");
+  if (rotEl){
+    e.preventDefault();
+    const mi = +rotEl.dataset.mi, si = +rotEl.dataset.si, pi = +rotEl.dataset.pi;
+    rotatePiece(mi, si, pi);
+    return;
+  }
+  const g = e.target.closest("g.pc");
+  if (!g) return;
+  const svg = g.ownerSVGElement;
+  const rect = svg.getBoundingClientRect();
+  drag = {mi:+g.dataset.mi, si:+g.dataset.si, pi:+g.dataset.pi, g, scale: rect.width/300,
+          sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false};
+  try { g.setPointerCapture(e.pointerId); } catch {}
+  e.preventDefault();
+});
+document.addEventListener("pointermove", e => {
+  if (!drag) return;
+  drag.dx = (e.clientX - drag.sx) / drag.scale;
+  drag.dy = (e.clientY - drag.sy) / drag.scale;
+  if (Math.abs(drag.dx) + Math.abs(drag.dy) > 2) drag.moved = true;
+  drag.g.setAttribute("transform", `translate(${drag.dx.toFixed(1)} ${drag.dy.toFixed(1)})`);
+});
+document.addEventListener("pointerup", () => {
+  if (!drag) return;
+  const {mi, si, pi} = drag;
+  const lay = layouts[mi];
+  if (lay){
+    const slab = lay.slabs[si];
+    const p = slab.placed[pi];
+    if (p && drag.moved){
+      const nx = Math.max(0, Math.min(slab.w - p.w, p.x + drag.dx));
+      const ny = Math.max(0, Math.min(slab.h - p.h, p.y + drag.dy));
+      if (!overlaps(slab, pi, nx, ny, p.w, p.h)){ p.x = nx; p.y = ny; }
+    }
+  }
+  drag = null;
+  recalc();
+});
+document.addEventListener("pointercancel", () => { drag = null; recalc(); });
+
+function rotatePiece(mi, si, pi){
+  const lay = layouts[mi]; if (!lay) return;
+  const slab = lay.slabs[si]; const p = slab.placed[pi]; if (!p) return;
+  const nw = p.h, nh = p.w;
+  if (nw <= slab.w && nh <= slab.h && !overlaps(slab, pi, p.x, p.y, nw, nh)){
+    p.w = nw; p.h = nh; p.x = Math.min(p.x, slab.w - nw); p.y = Math.min(p.y, slab.h - nh);
+    recalc();
+  } else {
+    flash(t("rotNo"));
+  }
+}
+function placeFromTray(mi, ti){
+  const lay = layouts[mi]; if (!lay || !lay.tray) return;
+  const pc = lay.tray[ti]; if (!pc) return;
+  for (const s of lay.slabs){
+    const spot = findSpotIn(freeRectsOf(s), pc, ALLOW_ROTATE);
+    if (spot){
+      s.placed.push({x:spot.x, y:spot.y, w:spot.w, h:spot.h, name:pc.name});
+      lay.tray.splice(ti, 1);
+      recalc();
+      return;
+    }
+  }
+  flash(t("placedNo"));
+}
+let flashTimer = null;
+function flash(msg){
+  let el = document.getElementById("flashMsg");
+  if (!el){
+    el = document.createElement("div");
+    el.id = "flashMsg";
+    el.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#2b2621;color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;z-index:99;opacity:.95";
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { el.style.display = "none"; }, 1800);
+}
+
+/* ---------------- 板面照片 ---------------- */
+function shrinkImage(file, maxSide=1400){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const w = Math.round(img.width * k), h = Math.round(img.height * k);
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const x = c.getContext("2d");
+      x.drawImage(img, 0, 0, w, h);
+      res(c.toDataURL("image/jpeg", 0.72));
+    };
+    img.onerror = rej;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+/* ---------------- 保存 / 打开订单 ---------------- */
+function exportOrder(){
+  const data = {v:1, unit:UNIT, lang:LANG, waste: +$("#waste").value, allowRot: ALLOW_ROTATE,
+                mats: mats.map(m => ({name:m.name, slabs:m.slabs.map(s => ({code:s.code, w:s.w, h:s.h, img:s.img||null}))})),
+                rows: rows.map(r => ({...r}))};
+  const blob = new Blob([JSON.stringify(data)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "stone-order-" + new Date().toISOString().slice(0,10) + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  flash(t("saved"));
+}
+function importOrder(file){
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const d = JSON.parse(fr.result);
+      if (!d || !Array.isArray(d.mats) || !Array.isArray(d.rows)) throw new Error("bad");
+      UNIT = d.unit === "cm" ? "cm" : "in";
+      LANG = d.lang === "en" ? "en" : "zh";
+      ALLOW_ROTATE = d.allowRot !== false;
+      $("#allowRot").checked = ALLOW_ROTATE;
+      $("#waste").value = d.waste ?? 10;
+      mats = d.mats;
+      rows = d.rows;
+      Object.keys(layouts).forEach(k => delete layouts[k]);
+      document.querySelectorAll("#unitChips .chip").forEach(c => c.classList.toggle("on", c.dataset.unit === UNIT));
+      applyLang(); renderMats(); renderPieces(); recalc();
+    } catch { flash(t("loadErr")); }
+  };
+  fr.readAsText(file);
+}
+
+
+/* ---------------- DXF 导出（R12，英寸） ---------------- */
+function dxfText(s){
+  return String(s).replace(/[^\x20-\x7E]/g, ch => "\\U+" + ch.charCodeAt(0).toString(16).toUpperCase().padStart(4,"0"));
+}
+function dxfLine(out, layer, x1, y1, x2, y2){
+  out.push("0","LINE","8",layer,"10",x1.toFixed(3),"20",y1.toFixed(3),"30","0.0",
+           "11",x2.toFixed(3),"21",y2.toFixed(3),"31","0.0");
+}
+function dxfRect(out, layer, x, y, w, h){
+  dxfLine(out, layer, x, y, x+w, y);
+  dxfLine(out, layer, x+w, y, x+w, y+h);
+  dxfLine(out, layer, x+w, y+h, x, y+h);
+  dxfLine(out, layer, x, y+h, x, y);
+}
+function dxfLabel(out, layer, x, y, h, txt){
+  out.push("0","TEXT","8",layer,"10",x.toFixed(3),"20",y.toFixed(3),"30","0.0",
+           "40",h.toFixed(3),"1",dxfText(txt));
+}
+function buildDxf(){
+  const out = [];
+  out.push("0","SECTION","2","HEADER","9","$ACADVER","1","AC1009","9","$INSUNITS","70","1","0","ENDSEC");
+  const layers = [["SLAB_EDGE",7],["CUT",3],["CUT_TEXT",3],["SLAB_TEXT",7]];
+  out.push("0","SECTION","2","TABLES","0","TABLE","2","LAYER","70",String(layers.length));
+  layers.forEach(([nm, col]) => out.push("0","LAYER","2",nm,"70","0","62",String(col),"6","CONTINUOUS"));
+  out.push("0","ENDTAB","0","ENDSEC");
+  out.push("0","SECTION","2","ENTITIES");
+
+  let cursorX = 0;
+  const gap = 6;
+  mats.forEach((m, mi) => {
+    const lay = layouts[mi]; if (!lay) return;
+    const matName = m.name || (t("matN") + (mi+1));
+    lay.slabs.forEach(s => {
+      const usedA = s.placed.reduce((a,q)=>a+q.w*q.h,0);
+      if (!s.placed.length) return;
+      // 板外框（DXF 里 y 向上，所以换算 y' = slabH - y - h）
+      dxfRect(out, "SLAB_EDGE", cursorX, 0, s.w, s.h);
+      dxfLabel(out, "SLAB_TEXT", cursorX, s.h + 1.2, 1.6,
+               (s.code || (t("slabN")+s.id)) + "  " + matName + "  " +
+               s.w.toFixed(2) + " x " + s.h.toFixed(2) + " " + uLabel() + "  " +
+               (usedA/(s.w*s.h)*100).toFixed(0) + "%");
+      s.placed.forEach(pc => {
+        const px = cursorX + pc.x, py = s.h - pc.y - pc.h;
+        dxfRect(out, "CUT", px, py, pc.w, pc.h);
+        const label = (pc.name||"") + " " + pc.w.toFixed(2) + "x" + pc.h.toFixed(2);
+        const th = Math.max(0.6, Math.min(1.8, pc.h * 0.18));
+        dxfLabel(out, "CUT_TEXT", px + 0.4, py + pc.h/2 - 0.3, th, label);
+      });
+      cursorX += s.w + gap;
+    });
+  });
+  out.push("0","ENDSEC","0","EOF");
+  return out.join("\r\n") + "\r\n";
+}
+function exportDxf(){
+  const txt = buildDxf();
+  const blob = new Blob([txt], {type:"application/dxf"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "stone-layout-" + new Date().toISOString().slice(0,10) + ".dxf";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  flash(t("dxfDone"));
+}
+
+/* ---------------- 交互 ---------------- */
+$("#addMat").addEventListener("click", () => { mats.push({name:"", slabs:[{code:"", w:"", h:""}]}); renderMats(); renderPieces(); recalc(); });
+$("#addPiece").addEventListener("click", () => { rows.push({name:"", mat:0, l:"", w:"", q:"1"}); renderPieces(); recalc(); });
+$("#waste").addEventListener("input", recalc);
+$("#allowRot").addEventListener("change", e => { ALLOW_ROTATE = e.target.checked; recalc(); });
+$("#unitChips").addEventListener("click", e => {
+  const chip = e.target.closest(".chip"); if (!chip) return;
+  const nu = chip.dataset.unit; if (nu === UNIT) return;
+  const conv = v => nu === "cm" ? v*2.54 : v/2.54;
+  mats.forEach(m => m.slabs.forEach(s => ["w","h"].forEach(k => {
+    const v = parseFloat(s[k]); if (isFinite(v) && v) s[k] = String(Math.round(conv(v)*10)/10);
+  })));
+  rows.forEach(r => ["l","w"].forEach(k => {
+    const v = parseFloat(r[k]); if (isFinite(v) && v) r[k] = String(Math.round(conv(v)*100)/100);
+  }));
+  UNIT = nu;
+  Object.keys(layouts).forEach(k => delete layouts[k]);
+  document.querySelectorAll("#unitChips .chip").forEach(c => c.classList.toggle("on", c === chip));
+  renderMats(); renderPieces(); recalc();
+});
+document.querySelector(".sticky .lang").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  LANG = b.dataset.langBtn;
+  applyLang(); renderMats(); renderPieces(); recalc();
+});
+$("#results").addEventListener("click", e => {
+  const btn = e.target.closest("[data-place]");
+  if (btn){ const [mi, ti] = btn.dataset.place.split(":").map(Number); placeFromTray(mi, ti); }
+});
+$("#copyBtn").addEventListener("click", async () => {
+  const txt = $("#summary").textContent;
+  let ok = false;
+  try { await navigator.clipboard.writeText(txt); ok = true; } catch {}
+  if (!ok){
+    const r = document.createRange(); r.selectNodeContents($("#summary"));
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    try { ok = document.execCommand("copy"); } catch {}
+  }
+  $("#copyBtn").textContent = ok ? t("copied") : t("copyFail");
+  setTimeout(() => $("#copyBtn").textContent = t("copy"), 1800);
+});
+$("#saveBtn").addEventListener("click", exportOrder);
+$("#dxfBtn").addEventListener("click", exportDxf);
+$("#openBtn").addEventListener("click", () => $("#openFile").click());
+$("#openFile").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  if (f) importOrder(f);
+  e.target.value = "";
+});
+$("#loadDemo").addEventListener("click", () => {
+  UNIT = "in"; ALLOW_ROTATE = true;
+  $("#allowRot").checked = true;
+  document.querySelectorAll("#unitChips .chip").forEach(c => c.classList.toggle("on", c.dataset.unit === "in"));
+  mats = [
+    {name:"卡拉拉白", slabs:[{code:"A-01", w:"120", h:"55"},{code:"A-02", w:"126", h:"63"}]},
+    {name:"黑金沙", slabs:[{code:"B-01", w:"110", h:"58"}]}
+  ];
+  rows = [
+    {name:"厨房主台面", mat:0, l:"96", w:"25.5", q:"1"},
+    {name:"厨房中岛",   mat:0, l:"72", w:"38",   q:"1"},
+    {name:"卫生间台面", mat:1, l:"48", w:"22",   q:"1"}
+  ];
+  Object.keys(layouts).forEach(k => delete layouts[k]);
+  renderMats(); renderPieces(); recalc();
+});
+
+applyLang();
+renderMats();
+renderPieces();
+recalc();
+</script>
+</body>
+</html>
