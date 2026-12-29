@@ -98,6 +98,42 @@
   .switch{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink); margin-top:6px}
   .switch input{width:18px; height:18px}
   footer{font-size:11.5px; color:var(--muted); text-align:center; padding:8px 0 4px}
+  body{overflow-wrap:anywhere}
+  button,.ph,.switch,input:not([type=file]),select{min-width:44px;min-height:44px;touch-action:manipulation}
+  input[type=text],input[type=number],select{font-size:16px;scroll-margin:105px 0}
+  .sticky .in{align-items:center;gap:2px 6px}
+  .sticky .n{font-size:18px}
+  .sticky .tag{order:3;width:100%}
+  .slab-row,.piece{grid-template-columns:repeat(3,minmax(0,1fr)) 48px;gap:7px}
+  .piece{grid-template-areas:'name name name del' 'mat mat mat mat' 'len wid qty qty' 'area area area area'}
+  .slab-row{grid-template-areas:'photo code code del' 'len wid qty qty' 'area area area area';border-top:1px solid var(--line);padding:12px 0 6px}
+  .slab-row .field:nth-of-type(1){grid-area:code}
+  .slab-row .field:nth-of-type(2){grid-area:len}
+  .slab-row .field:nth-of-type(3){grid-area:wid}
+  .slab-row .field:nth-of-type(4){grid-area:qty}
+  .slab-row .del{grid-area:del}
+  .slab-row .area,.piece output{grid-area:area;text-align:left;padding:5px 8px;background:var(--accent-soft);color:#245448;border-radius:6px;font-size:13px}
+  .slab-row .photorow{grid-area:photo;display:grid;gap:3px;margin:0;min-width:0}
+  .photorow .ph,.photorow .clearbtn{display:grid;place-items:center;padding:2px;white-space:normal;text-align:center;font-size:12px}
+  .photorow img{width:100%;height:48px}
+  .sh,.res h3{flex-wrap:wrap;gap:4px}
+  .cutrow{display:flex;gap:5px;margin-top:6px;align-items:center;font-size:13px}
+  .cutrow span{flex:1}
+  .cutrow button{color:var(--accent);padding:6px}
+  [data-move]{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+  #flashMsg{pointer-events:none}
+  .printhead{display:none}
+  @page{size:landscape;margin:10mm}
+  @media print{
+    body,.wrap,.card,.res,.slabbox{max-width:none;margin:0;padding:0;border:none;background:white;color:black}
+    .sticky,.wrap>:not(.card),.card:not(:last-of-type),.card>:not(#results),#results>:not(.res),.res>:not(.slabbox),button,#flashMsg{display:none!important}
+    .res{display:contents}
+    .slabbox{break-after:page;page-break-after:always;break-inside:avoid}
+    .printhead{display:block;font-size:16pt;font-weight:bold}
+    .slabwrap svg{height:124mm}
+    .cutrow{display:inline-block;font-size:9pt;margin-right:5mm}
+    .cutrow br{display:none}
+  }
 </style>
 </head>
 <body>
@@ -118,8 +154,8 @@
   <div class="card">
     <h2 data-t="s1"></h2>
     <div class="chips" id="unitChips">
-      <div class="chip on" data-unit="in" data-t="unit_in">英寸 inch</div>
-      <div class="chip" data-unit="cm" data-t="unit_cm">厘米 cm</div>
+      <button class="chip on" data-unit="in" data-t="unit_in">英寸 inch</button>
+      <button class="chip" data-unit="cm" data-t="unit_cm">厘米 cm</button>
     </div>
     <div id="mats"></div>
     <button class="ghost" id="addMat" data-t="add_mat"></button>
@@ -146,6 +182,7 @@
       <button class="ghost" id="saveBtn" data-t="save"></button>
       <button class="ghost" id="openBtn" data-t="open"></button>
       <button class="ghost" id="dxfBtn" data-t="dxf"></button>
+      <button class="primary" id="printBtn" data-t="print"></button>
       <input type="file" id="openFile" accept=".json,application/json" style="display:none">
       <button class="ghost" id="loadDemo" data-t="demo"></button>
     </div>
@@ -246,6 +283,18 @@ const S = {
     invphotos:"Stock photos",
   }
 };
+Object.assign(S.zh,{s1:'① 图片库存 · 按石材分组',print:'打印 / 存 PDF',each:'单片',total:'合计',move:'拖动',rotate:'旋转',placed:'已落位',blocked:'切料重叠，已退回',used:'整单已排',pending:'未排',sheet:'张',photo_add:'＋ 照片',photo_change:'换照片',photo_clear:'移除照片'});
+Object.assign(S.en,{s1:'① Photo inventory by stone',print:'Print / Save PDF',each:'Each',total:'Total',move:'Drag',rotate:'Rotate',placed:'Placed',blocked:'Overlap — move reversed',used:'Order: in use',pending:'Unplaced',sheet:'slabs',photo_add:'+ Photo',photo_change:'Replace',photo_clear:'Clear'});
+S.zh.note_res=S.zh.note_res.replace('零件角上的','图下的');
+S.en.note_res=S.en.note_res.replace('⟳ corner','⟳ button below the diagram');
+const esc = value => String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const inches = value => fmt(value,5)+'″';
+const displaySize = value => fmt(UNIT==='cm'?value*2.54:value,5);
+const quantity = value => Math.max(1,Math.round(Number(value)||1));
+function areaLine(length,width,count){
+  const area=toInch(+length)*toInch(+width)/144;
+  return length>0 && width>0 ? `${t('each')} ${fmt(area,2)} ft² · ${t('total')} ${fmt(area*quantity(count),2)} ft²` : '—';
+}
 function t(k, vars){
   let s = (S[LANG] && S[LANG][k] !== undefined) ? S[LANG][k] : (S.zh[k] ?? k);
   if (vars) for (const key in vars) s = s.replaceAll("{"+key+"}", vars[key]);
@@ -329,72 +378,80 @@ function renderMats(){
   mats.forEach((m, mi) => {
     const d = document.createElement("div");
     d.className = "mat";
+    d.setAttribute('role','list');
     let html = `<div class="mat-head"><span class="badge">${t("matBadge")}${mi+1}</span>
-      <input type="text" placeholder="${t("matName")}" value="${m.name}" data-m="${mi}" data-mk="name"></div>`;
+      <input type="text" placeholder="${t("matName")}" value="${esc(m.name)}" data-m="${mi}" data-mk="name"></div>`;
     m.slabs.forEach((s, si) => {
-      const inW = toInch(parseFloat(s.w)||0), inH = toInch(parseFloat(s.h)||0);
-      html += `<div class="slab-row">
-        <span class="idx">${si+1}</span>
+
+      html += `<div class="slab-row" role="listitem">
+        
         <label class="field"><span class="k">${t("slabCode")}</span>
-          <input type="text" value="${s.code||""}" placeholder="${t("slabPlaceholder")}" data-m="${mi}" data-s="${si}" data-sk="code"></label>
+          <input type="text" value="${esc(s.code||"")}" placeholder="${t("slabPlaceholder")}" data-m="${mi}" data-s="${si}" data-sk="code"></label>
         <label class="field"><span class="k">${t("slabLen")} (${uLabel()})</span>
-          <input type="number" value="${s.w}" step="0.5" data-m="${mi}" data-s="${si}" data-sk="w"></label>
+          <input type="number" value="${esc(s.w)}" step="any" inputmode="decimal" data-m="${mi}" data-s="${si}" data-sk="w"></label>
         <label class="field"><span class="k">${t("slabWid")} (${uLabel()})</span>
-          <input type="number" value="${s.h}" step="0.5" data-m="${mi}" data-s="${si}" data-sk="h"></label>
+          <input type="number" value="${esc(s.h)}" step="any" inputmode="decimal" data-m="${mi}" data-s="${si}" data-sk="h"></label>
         <label class="field"><span class="k">${t("slabQty")}</span>
-          <input type="number" value="${s.qty||1}" step="1" min="1" data-m="${mi}" data-s="${si}" data-sk="qty"></label>
-        <span class="area">${(inW>0&&inH>0) ? fmt(inW*inH/144,1)+" ft²" : "—"}</span>
+          <input type="number" value="${esc(s.qty||1)}" step="1" min="1" data-m="${mi}" data-s="${si}" data-sk="qty"></label>
+        <span class="area">${areaLine(s.w,s.h,s.qty)}</span>
         <button class="del" data-del-slab="${mi}:${si}">${t("del")}</button>
-      </div>` + `
+
       <div class="photorow">
         <label class="ph">${s.img ? t("photo_change") : t("photo_add")}
           <input type="file" accept="image/*" data-photo="${mi}:${si}" style="display:none"></label>
         ${s.img ? `<img src="${s.img}" alt="">` : ""}
         ${s.img ? `<button class="clearbtn" data-del-photo="${mi}:${si}">${t("photo_clear")}</button>` : ""}
-      </div>`;
+      </div></div>`;
     });
     html += `<button class="ghost small" data-add-slab="${mi}">${t("add_slab")}</button>`;
     if (mats.length > 1) html += ` <button class="del small" style="width:auto;padding:7px 11px" data-del-mat="${mi}">${t("del_mat")}</button>`;
     d.innerHTML = html;
     box.appendChild(d);
   });
-  box.querySelectorAll("input").forEach(inp => inp.addEventListener("input", e => {
+
+}
+function delegate(container,event,selector,handler){
+  $(container).addEventListener(event,e=>{
+    const target=e.target.closest(selector);
+    if(target) handler(e);
+  });
+}
+delegate("#mats","input","input:not([type=file])", e => {
     const el = e.target;
     if (el.dataset.mk === "name"){ mats[+el.dataset.m].name = el.value; renderPieces(); recalc(); return; }
     mats[+el.dataset.m].slabs[+el.dataset.s][el.dataset.sk] = el.value;
     const s = mats[+el.dataset.m].slabs[+el.dataset.s];
-    const w = toInch(parseFloat(s.w)||0), h = toInch(parseFloat(s.h)||0);
+
     const areaEl = el.closest(".slab-row")?.querySelector(".area");
-    if (areaEl) areaEl.textContent = (w>0&&h>0) ? fmt(w*h/144,1)+" ft²" : "—";
+    if (areaEl) areaEl.textContent = areaLine(s.w,s.h,s.qty);
     recalc();
-  }));
-  box.querySelectorAll("[data-add-slab]").forEach(b => b.addEventListener("click", e => {
+});
+delegate("#mats","click","[data-add-slab]", e => {
     mats[+e.target.dataset.addSlab].slabs.push({code:"", w:"", h:"", qty:"1"}); renderMats(); recalc();
-  }));
-  box.querySelectorAll("[data-del-slab]").forEach(b => b.addEventListener("click", e => {
+});
+delegate("#mats","click","[data-del-slab]", e => {
     const [mi, si] = e.target.dataset.delSlab.split(":").map(Number);
     mats[mi].slabs.splice(si,1); renderMats(); recalc();
-  }));
-  box.querySelectorAll("input[type=file][data-photo]").forEach(inp => inp.addEventListener("change", async e => {
+});
+delegate("#mats","change","input[type=file][data-photo]", async e => {
     const [mi, si] = e.target.dataset.photo.split(":").map(Number);
     const f = e.target.files && e.target.files[0];
     if (!f) { e.target.value = ""; return; }
     try { mats[mi].slabs[si].img = await shrinkImage(f); renderMats(); recalc(); }
     catch { flash(t("loadErr")); }
     e.target.value = "";
-  }));
-  box.querySelectorAll("[data-del-photo]").forEach(b => b.addEventListener("click", e => {
+});
+delegate("#mats","click","[data-del-photo]", e => {
     const [mi, si] = e.target.dataset.delPhoto.split(":").map(Number);
     mats[mi].slabs[si].img = null; renderMats(); recalc();
-  }));
-  box.querySelectorAll("[data-del-mat]").forEach(b => b.addEventListener("click", e => {
+});
+delegate("#mats","click","[data-del-mat]", e => {
     const mi = +e.target.dataset.delMat;
     mats.splice(mi,1);
     rows = rows.filter(r => r.mat !== mi).map(r => ({...r, mat: r.mat > mi ? r.mat-1 : r.mat}));
     Object.keys(layouts).forEach(k => delete layouts[k]);
     renderMats(); renderPieces(); recalc();
-  }));
-}
+});
 
 function renderPieces(){
   const box = $("#pieces");
@@ -402,32 +459,41 @@ function renderPieces(){
   rows.forEach((r, i) => {
     const d = document.createElement("div");
     d.className = "piece";
-    const opts = mats.map((m, mi) => `<option value="${mi}" ${r.mat===mi?"selected":""}>${m.name || (t("matN")+(mi+1))}</option>`).join("");
+    const opts = mats.map((m, mi) => `<option value="${esc(mi)}" ${r.mat===mi?"selected":""}>${esc(m.name) || (t("matN")+(mi+1))}</option>`).join("");
     d.innerHTML = `
       <label class="field f-name"><span class="k">${t("p_name")}</span>
-        <input type="text" value="${r.name}" data-i="${i}" data-k="name" placeholder="${t("p_name_ph")}"></label>
+        <input type="text" value="${esc(r.name)}" data-i="${i}" data-k="name" placeholder="${t("p_name_ph")}"></label>
       <label class="field f-mat"><span class="k">${t("p_mat")}</span>
         <select data-i="${i}" data-k="mat">${opts}</select></label>
       <label class="field f-len"><span class="k">${t("p_len")} (${uLabel()})</span>
-        <input type="number" value="${r.l}" step="0.1" data-i="${i}" data-k="l"></label>
+        <input type="number" value="${esc(r.l)}" step="any" inputmode="decimal" data-i="${i}" data-k="l"></label>
       <label class="field f-wid"><span class="k">${t("p_wid")} (${uLabel()})</span>
-        <input type="number" value="${r.w}" step="0.1" data-i="${i}" data-k="w"></label>
+        <input type="number" value="${esc(r.w)}" step="any" inputmode="decimal" data-i="${i}" data-k="w"></label>
       <label class="field f-qty"><span class="k">${t("p_qty")}</span>
-        <input type="number" value="${r.q}" step="1" min="1" data-i="${i}" data-k="q"></label>
-      <span class="f-del">${rows.length>1 ? `<button class="del" data-del="${i}">${t("del")}</button>` : ""}</span>`;
+        <input type="number" value="${esc(r.q)}" step="1" min="1" data-i="${i}" data-k="q"></label>
+      <span class="f-del">${rows.length>1 ? `<button class="del" data-del="${i}">${t("del")}</button>` : ""}</span><output>${areaLine(r.l,r.w,r.q)}</output>`;
     box.appendChild(d);
   });
-  box.querySelectorAll("input, select").forEach(el => el.addEventListener("input", e => {
+}
+delegate("#pieces","input","input, select", e => {
     const el2 = e.target;
     rows[+el2.dataset.i][el2.dataset.k] = el2.dataset.k === "mat" ? +el2.value : el2.value;
+    const row=rows[+el2.dataset.i];
+    el2.closest('.piece').querySelector('output').textContent=areaLine(row.l,row.w,row.q);
     recalc();
-  }));
-  box.querySelectorAll("button.del").forEach(b => b.addEventListener("click", e => {
+});
+delegate("#pieces","click","button.del", e => {
     rows.splice(+e.target.dataset.del,1); renderPieces(); recalc();
-  }));
-}
+});
 
 /* ---------------- 计算 ---------------- */
+function centerField(){
+  const field=document.activeElement;
+  if(field?.matches('input[type=text],input[type=number],select')) field.scrollIntoView({block:'center',inline:'nearest'});
+}
+document.addEventListener('focusin',()=>setTimeout(centerField,300));
+window.visualViewport?.addEventListener('resize',centerField);
+
 function recalc(){
   const wRaw = parseFloat($("#waste").value);
   const waste = Math.max(0, Math.min(40, isFinite(wRaw) ? wRaw : 10));
@@ -488,9 +554,9 @@ function recalc(){
 
     const el = document.createElement("div");
     el.className = "res";
-    let html = `<h3><span>${name}</span><span class="stat ${statCls}">${stat}</span></h3>`;
+    let html = `<h3><span>${esc(name)}</span><span class="stat ${statCls}">${stat}</span></h3>`;
     if (slabsIn.length){
-      const thumbs = slabs.filter(s => s.img).map(s => `<figure><img src="${s.img}" alt=""><figcaption>${s.code||(""+s.id)}</figcaption></figure>`).join("");
+      const thumbs = slabs.filter(s => s.img).map(s => `<figure><img src="${s.img}" alt=""><figcaption>${esc(s.code||s.id)}</figcaption></figure>`).join("");
       html += `<div class="inv"><b>${t("invTitle")}</b> ${t("invLine",{n:slabsIn.length, a:fmt(haveSqft,1)})}<br>
         ${t("invLine2",{u:usedSlabs.length, k:untouched, l:fmt(leftover,1)})}
         ${thumbs ? `<div class="invthumb">${thumbs}</div>` : ""}</div>`;
@@ -509,16 +575,20 @@ function recalc(){
       const pct = s.w*s.h ? usedA/(s.w*s.h)*100 : 0;
       const lbl = s.code || (t("slabN")+s.id);
       html += `<div class="slabbox">
-        <div class="sh"><b>${t("slabHead",{c:lbl, w:fmt(s.w,1), h:fmt(s.h,1), u:uLabel(), p:pct.toFixed(0)})}</b>
-          <span>${t("leftShort")}${fmt((s.w*s.h-usedA)/144,1)} ft²</span></div>
+        <div class="printhead">${esc(name)} · ${esc(lbl)} · ${t('slabQty')}: 1 · <time></time></div>
+        <div class="sh"><b>${t("slabHead",{c:esc(lbl), w:displaySize(s.w), h:displaySize(s.h), u:uLabel(), p:pct.toFixed(0)})}</b>
+          <span>${fmt(s.w*s.h/144,2)} ft² · ${t("leftShort")}${fmt((s.w*s.h-usedA)/144,1)} ft²</span></div>
         <div class="slabwrap" data-mi="${mi}" data-si="${si}">${slabSvg(s, mi, si)}</div>
+        ${s.placed.map((piece,index)=>`<div class="cutrow"><span>${esc(piece.name)}<br>${inches(piece.w)} × ${inches(piece.h)} · ${fmt(piece.w*piece.h/144,2)} ft²</span>
+          <button data-move="${index}">↔ ${t('move')}</button>
+          ${ALLOW_ROTATE?`<button class="rot" data-rotate="${mi}:${si}:${index}">⟳ ${t('rotate')}</button>`:''}</div>`).join('')}
       </div>`;
     });
     // 兜里放不下的
     if (tray.length){
       html += `<div class="warn">${t("trayTitle")}</div><div class="tray">` +
-        tray.map((p,i)=>`<button data-place="${mi}:${i}">${t("place")} · ${p.name} ${fmt(p.w,1)}×${fmt(p.h,1)}</button>`).join("") +
-        `</div><div class="warn">${t("warnOver",{n:tray.length, names:[...new Set(tray.map(p=>p.name))].join(LANG==="zh"?"、":", ")})}</div>`;
+        tray.map((p,i)=>`<button data-place="${mi}:${i}">${t("place")} · ${esc(p.name)} ${inches(p.w)}×${inches(p.h)}</button>`).join("") +
+        `</div><div class="warn">${t("warnOver",{n:tray.length, names:[...new Set(tray.map(p=>esc(p.name)))].join(LANG==="zh"?"、":", ")})}</div>`;
     }
     html += `<div class="hint">${t("note_res")}</div>`;
     el.innerHTML = html;
@@ -530,7 +600,7 @@ function recalc(){
     rows.forEach(r => {
       if (+r.mat !== mi) return;
       const l = parseFloat(r.l)||0, w = parseFloat(r.w)||0, q = Math.max(1, Math.round(parseFloat(r.q)||1));
-      if (l>0&&w>0) summaryLines.push(`  ${r.name||t("piece")} ${fmt(l,2)}×${fmt(w,2)} ${uLabel()} ×${q} = ${fmt(l*w*q/144,2)} ft²`);
+      if (l>0&&w>0) summaryLines.push(`  ${r.name||t("piece")} ${fmt(l,2)}×${fmt(w,2)} ${uLabel()} ×${q} = ${fmt(toInch(l)*toInch(w)*q/144,2)} ft²`);
     });
     summaryLines.push("  " + t("sumNeed",{a:fmt(raw,2), w:waste, b:fmt(needWaste,2)}));
     summaryLines.push("  " + (slabsIn.length ? t("sumHave",{n:slabsIn.length, a:fmt(haveSqft,1), st:stat}) : stat));
@@ -538,10 +608,10 @@ function recalc(){
     slabs.forEach(s => {
       const usedA = s.placed.reduce((x,p)=>x+p.w*p.h,0);
       if (!usedA) return;
-      summaryLines.push("  " + t("sumSlab",{c:s.code||(t("slabN")+s.id), w:fmt(s.w,1), h:fmt(s.h,1), u:uLabel(),
+      summaryLines.push("  " + t("sumSlab",{c:s.code||(t("slabN")+s.id), w:displaySize(s.w), h:displaySize(s.h), u:uLabel(),
         p:(usedA/(s.w*s.h)*100).toFixed(0), l:fmt((s.w*s.h-usedA)/144,1)}));
       summaryLines.push(t("sumOnSlab",{c:s.code||(t("slabN")+s.id),
-        items:s.placed.map(p=>`${p.name} ${fmt(p.w,1)}×${fmt(p.h,1)}`).join(LANG==="zh"?"、":", ")}));
+        items:s.placed.map(p=>`${p.name} ${displaySize(p.w)}×${displaySize(p.h)}`).join(LANG==="zh"?"、":", ")}));
     });
   });
 
@@ -550,11 +620,16 @@ function recalc(){
     ov.className = "res";
     ov.innerHTML = `<h3><span>${t("overview")}</span><span class="stat">${invRows.reduce((a,r)=>a+r.n,0)} / ${fmt(invRows.reduce((a,r)=>a+r.have,0),1)} ft²</span></h3>` +
       invRows.map(r => `<div class="bar-row" style="grid-template-columns:1fr auto">
-        <span>${r.name}</span>
+        <span>${esc(r.name)}</span>
         <span>${t("ovLine",{n:r.n, a:fmt(r.have,1), u:r.used, k:r.untouched, l:fmt(r.leftover,1)})}</span></div>`).join("");
     resBox.insertBefore(ov, resBox.firstChild);
   }
 
+  const used=invRows.reduce((sum,row)=>sum+row.used,0);
+  const pending=Object.values(layouts).reduce((sum,layout)=>sum+layout.tray.length,0);
+  const totals=`${t('used')} ${used} ${t('sheet')} · ${t('pending')} ${pending}`;
+  resBox.insertAdjacentHTML('afterbegin',`<h3>${totals}</h3>`);
+  summaryLines.splice(1,0,totals,`${t('need')} ${fmt(grandSqft,2)} ft² · ${t('needWaste',{w:waste})} ${fmt(grandSqft*(1+waste/100),2)} ft²`);
   const netLabel = LANG === "zh" ? "全部台面净 " : "all tops net ";
   $("#topArea").innerHTML = `${netLabel}${fmt(grandSqft,2)}<small>sq ft</small>`;
   $("#topTag").textContent = grandSqft>0 ? (LANG==="zh"
@@ -565,88 +640,75 @@ function recalc(){
 
 /* ---------------- 排版图 ---------------- */
 function slabSvg(s, mi, si){
-  const W = 300, k = W / s.w, H = Math.max(40, s.h*k);
-  const hasImg = !!s.img;
-  let body = `<rect x="0" y="0" width="${W}" height="${H.toFixed(1)}" fill="#f3f0e9" stroke="#cfc6b8" stroke-width="1"/>`;
-  if (hasImg) body += `<image href="${s.img}" x="0" y="0" width="${W}" height="${H.toFixed(1)}" preserveAspectRatio="none" style="pointer-events:none"/>`;
-  const dimTxt = (v) => fmt(v, 1) + (UNIT === "in" ? "″" : "cm");
-  body += `<text x="${(W/2).toFixed(1)}" y="${(H-4).toFixed(1)}" font-size="11" fill="#3b352d" text-anchor="middle" style="paint-order:stroke;stroke:#f3f0e9;stroke-width:3px">${dimTxt(s.w)}</text>`;
-  body += `<text x="11" y="${(H/2).toFixed(1)}" font-size="11" fill="#3b352d" text-anchor="middle" transform="rotate(-90 11 ${(H/2).toFixed(1)})" style="paint-order:stroke;stroke:#f3f0e9;stroke-width:3px">${dimTxt(s.h)}</text>`;
-  s.placed.forEach((r, pi) => {
-    const x = r.x*k, y = r.y*k, w = r.w*k, h = r.h*k;
-    const cx = x + w/2, cy = y + h/2;
-    body += `<g class="pc" data-mi="${mi}" data-si="${si}" data-pi="${pi}" style="cursor:grab">` +
-      `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${hasImg ? 'rgba(47,111,94,0.22)' : '#dfece6'}" stroke="#17453a" stroke-width="1.6"/>` +
-      (w > 46 && h > 18
-        ? `<text x="${cx.toFixed(1)}" y="${(cy+3).toFixed(1)}" font-size="10" font-weight="600" fill="#0f3529" text-anchor="middle" style="paint-order:stroke;stroke:#fbf9f4;stroke-width:3px;stroke-linejoin:round">${String(r.name||"").slice(0,12).replace(/[<>&]/g,"")}</text>`
-        : "") +
-      (w > 30 && h > 26
-        ? `<g class="rot" data-mi="${mi}" data-si="${si}" data-pi="${pi}" style="cursor:pointer">` +
-          `<circle cx="${(x+w-14).toFixed(1)}" cy="${(y+14).toFixed(1)}" r="11" fill="#fff" stroke="#17453a" stroke-width="1.2"/>` +
-          `<text x="${(x+w-14).toFixed(1)}" y="${(y+18).toFixed(1)}" font-size="13" fill="#17453a" text-anchor="middle">⟳</text></g>`
-        : "") +
-      `</g>`;
+  const scale=280/s.w, height=s.h*scale;
+  let body=s.img ? `<image width="280" height="${height}" href="${s.img}" preserveAspectRatio="none"/>` : '';
+  body+=`<rect width="280" height="${height}" fill="none" stroke="#253a35"/>`;
+  function dimension(length,value,transform){
+    return `<g transform="${transform}" fill="#233931">
+      <path d="M0 4V23 M${length} 4V23 M0 18H${length}" fill="none" stroke="#233931"/>
+      <path d="M0 18l8 -3v6z M${length} 18l-8 -3v6z"/>
+      <text x="${length/2}" y="33" text-anchor="middle" font-size="14" font-weight="600">${inches(value)}</text></g>`;
+  }
+  body+=dimension(280,s.w,`translate(0 ${height})`)+dimension(height,s.h,'rotate(90)');
+  s.placed.forEach((piece,pi)=>{
+    const width=piece.w*scale, depth=piece.h*scale;
+    const label=`${inches(piece.w)} × ${inches(piece.h)}`;
+    const size=Math.min(14,depth*.34,width/(Math.max(piece.name.length,label.length*.62)+1));
+    body+=`<g class="pc" data-mi="${mi}" data-si="${si}" data-pi="${pi}" transform="translate(${piece.x*scale} ${piece.y*scale})" style="cursor:grab">
+      <rect width="${width}" height="${depth}" stroke="#075842" stroke-width="1.5" fill="#69daba" fill-opacity=".4"/>
+      <text x="${width/2}" y="${depth/2-size*.18}" text-anchor="middle" font-size="${size}" font-weight="700" fill="#072e24" stroke="white" stroke-width="2" paint-order="stroke">${esc(piece.name)}<tspan x="${width/2}" dy="1.28em">${label}</tspan></text></g>`;
   });
-  return `<svg viewBox="0 0 ${W} ${H.toFixed(1)}" width="100%" preserveAspectRatio="xMidYMid meet" style="display:block;border-radius:8px">${body}</svg>`;
+  return `<svg data-scale="${scale}" viewBox="-39 -5 325 ${height+45}" width="100%" style="display:block">${body}</svg>`;
 }
 
-/* ---------------- 拖拽 / 旋转 / 放入 ---------------- */
-let drag = null;
-function overlaps(slab, skipIdx, x, y, w, h){
-  return slab.placed.some((p, i) => i !== skipIdx && !(x + w <= p.x + 0.05 || p.x + p.w <= x + 0.05 || y + h <= p.y + 0.05 || p.y + p.h <= y + 0.05));
+let drag=null;
+function overlaps(slab,index,x,y,w,h){
+  const eps=1e-8;
+  return slab.placed.some((other,i)=>i!==index && x+w>other.x+eps && other.x+other.w>x+eps && y+h>other.y+eps && other.y+other.h>y+eps);
 }
-document.addEventListener("pointerdown", e => {
-  const rotEl = e.target.closest(".rot");
-  if (rotEl){
-    e.preventDefault();
-    const mi = +rotEl.dataset.mi, si = +rotEl.dataset.si, pi = +rotEl.dataset.pi;
-    rotatePiece(mi, si, pi);
-    return;
-  }
-  const g = e.target.closest("g.pc");
-  if (!g) return;
-  const svg = g.ownerSVGElement;
-  const rect = svg.getBoundingClientRect();
-  drag = {mi:+g.dataset.mi, si:+g.dataset.si, pi:+g.dataset.pi, g, scale: rect.width/300,
-          sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false};
-  try { g.setPointerCapture(e.pointerId); } catch {}
-  e.preventDefault();
+delegate('#results','click','[data-rotate]',event=>rotatePiece(...event.target.dataset.rotate.split(':').map(Number)));
+document.addEventListener('pointerdown',event=>{
+  const handle=event.target.closest('[data-move],g.pc');
+  if(!handle || drag || event.button!==0)return;
+  const group=handle.matches('g')?handle:handle.closest('.slabbox').querySelectorAll('g.pc')[+handle.dataset.move];
+  const {mi,si,pi}=group.dataset, slab=layouts[mi].slabs[si], piece=slab.placed[pi];
+  const svg=group.ownerSVGElement, scale=+svg.dataset.scale;
+  drag={id:event.pointerId,group,slab,piece,index:+pi,scale,ratio:svg.getScreenCTM().a*scale,startX:event.clientX,startY:event.clientY};
+  try{handle.setPointerCapture(event.pointerId);}catch{}
+  event.preventDefault();
 });
-document.addEventListener("pointermove", e => {
-  if (!drag) return;
-  drag.dx = (e.clientX - drag.sx) / drag.scale;
-  drag.dy = (e.clientY - drag.sy) / drag.scale;
-  if (Math.abs(drag.dx) + Math.abs(drag.dy) > 2) drag.moved = true;
-  drag.g.setAttribute("transform", `translate(${drag.dx.toFixed(1)} ${drag.dy.toFixed(1)})`);
+document.addEventListener('pointermove',event=>{
+  if(!drag || event.pointerId!==drag.id)return;
+  const {group,slab,piece,index,scale,ratio,startX,startY}=drag;
+  const dx=event.clientX-startX,dy=event.clientY-startY;
+  if(!drag.moved && Math.hypot(dx,dy)<2)return;
+  drag.moved=true;
+  function snap(value,max){return value<5/ratio?0:max-value<5/ratio?max:value;}
+  drag.x=snap(piece.x+dx/ratio,slab.w-piece.w);
+  drag.y=snap(piece.y+dy/ratio,slab.h-piece.h);
+  drag.blocked=overlaps(slab,index,drag.x,drag.y,piece.w,piece.h);
+  group.setAttribute('transform',`translate(${drag.x*scale} ${drag.y*scale})`);
+  group.firstElementChild.setAttribute('fill',drag.blocked?'#e05339':'#00bc81');
 });
-document.addEventListener("pointerup", () => {
-  if (!drag) return;
-  const {mi, si, pi} = drag;
-  const lay = layouts[mi];
-  if (lay){
-    const slab = lay.slabs[si];
-    const p = slab.placed[pi];
-    if (p && drag.moved){
-      const nx = Math.max(0, Math.min(slab.w - p.w, p.x + drag.dx));
-      const ny = Math.max(0, Math.min(slab.h - p.h, p.y + drag.dy));
-      if (!overlaps(slab, pi, nx, ny, p.w, p.h)){ p.x = nx; p.y = ny; }
-    }
+function endDrag(event){
+  if(!drag || event.pointerId!==drag.id)return;
+  const {piece,x,y,moved,blocked}=drag;
+  drag=null;
+  if(!moved)return;
+  if(event.type==='pointerup'){
+    if(!blocked)Object.assign(piece,{x,y});
+    flash(t(blocked?'blocked':'placed'));
   }
-  drag = null;
   recalc();
-});
-document.addEventListener("pointercancel", () => { drag = null; recalc(); });
-
-function rotatePiece(mi, si, pi){
-  const lay = layouts[mi]; if (!lay) return;
-  const slab = lay.slabs[si]; const p = slab.placed[pi]; if (!p) return;
-  const nw = p.h, nh = p.w;
-  if (nw <= slab.w && nh <= slab.h && !overlaps(slab, pi, p.x, p.y, nw, nh)){
-    p.w = nw; p.h = nh; p.x = Math.min(p.x, slab.w - nw); p.y = Math.min(p.y, slab.h - nh);
-    recalc();
-  } else {
-    flash(t("rotNo"));
-  }
+}
+document.addEventListener('pointerup',endDrag);
+document.addEventListener('pointercancel',endDrag);
+function rotatePiece(mi,si,pi){
+  const slab=layouts[mi].slabs[si],piece=slab.placed[pi];
+  const w=piece.h,h=piece.w,x=Math.min(piece.x,slab.w-w),y=Math.min(piece.y,slab.h-h);
+  if(!ALLOW_ROTATE || x<0 || y<0 || overlaps(slab,pi,x,y,w,h))return flash(t('rotNo'));
+  Object.assign(piece,{x,y,w,h});
+  recalc();flash(t('rotDone'));
 }
 function placeFromTray(mi, ti){
   const lay = layouts[mi]; if (!lay || !lay.tray) return;
@@ -734,8 +796,8 @@ function dxfText(s){
   return String(s).replace(/[^\x20-\x7E]/g, ch => "\\U+" + ch.charCodeAt(0).toString(16).toUpperCase().padStart(4,"0"));
 }
 function dxfLine(out, layer, x1, y1, x2, y2){
-  out.push("0","LINE","8",layer,"10",x1.toFixed(3),"20",y1.toFixed(3),"30","0.0",
-           "11",x2.toFixed(3),"21",y2.toFixed(3),"31","0.0");
+  out.push("0","LINE","8",layer,"10",x1.toFixed(7),"20",y1.toFixed(7),"30","0.0",
+           "11",x2.toFixed(7),"21",y2.toFixed(7),"31","0.0");
 }
 function dxfRect(out, layer, x, y, w, h){
   dxfLine(out, layer, x, y, x+w, y);
@@ -743,45 +805,59 @@ function dxfRect(out, layer, x, y, w, h){
   dxfLine(out, layer, x+w, y+h, x, y+h);
   dxfLine(out, layer, x, y+h, x, y);
 }
-function dxfLabel(out, layer, x, y, h, txt){
-  out.push("0","TEXT","8",layer,"10",x.toFixed(3),"20",y.toFixed(3),"30","0.0",
-           "40",h.toFixed(3),"1",dxfText(txt));
+function dxfLabel(out, layer, x, y, height, text, angle=0, centered=false){
+  out.push('0','TEXT','8',layer,'10',x.toFixed(7),'20',y.toFixed(7),'30','0',
+           '40',height.toFixed(7),'1',dxfText(text),'50',String(angle));
+  if(centered) out.push('72','1','11',x.toFixed(7),'21',y.toFixed(7),'31','0','73','2');
+}
+function dxfDimensions(out,x,y,width,height,inside){
+  const size=Math.min(inside?1.2:1.65, width/15,height/15);
+  const offset=(inside?2:-3)*size;
+  for(const vertical of [false,true]){
+    const length=vertical?height:width;
+    const point=(along,across)=>vertical?[x+across,y+along]:[x+along,y+across];
+    const line=(start,end)=>dxfLine(out,'DIM',...start,...end);
+    line(point(0,offset),point(length,offset));
+    for(const end of [0,length]){
+      line(point(end,0),point(end,offset+Math.sign(offset)*size*.6));
+      line(point(end-size*.45,offset-size*.45),point(end+size*.45,offset+size*.45));
+    }
+    const label=Number(length.toFixed(6))+'"';
+    dxfLabel(out,'DIM',...point(length*.56,offset+size),Math.min(size,length*.52/label.length),label,vertical?90:0,true);
+  }
 }
 function buildDxf(){
   const out = [];
   out.push("0","SECTION","2","HEADER","9","$ACADVER","1","AC1009","9","$INSUNITS","70","1","0","ENDSEC");
-  const layers = [["SLAB_EDGE",7],["CUT",3],["CUT_TEXT",3],["SLAB_TEXT",7]];
+  const layers = [["SLAB_EDGE",7],["CUT",3],["DIM",5],["TEXT",7]];
   out.push("0","SECTION","2","TABLES","0","TABLE","2","LAYER","70",String(layers.length));
   layers.forEach(([nm, col]) => out.push("0","LAYER","2",nm,"70","0","62",String(col),"6","CONTINUOUS"));
   out.push("0","ENDTAB","0","ENDSEC");
   out.push("0","SECTION","2","ENTITIES");
 
-  let cursorX = 0;
-  const gap = 6;
-  mats.forEach((m, mi) => {
-    const lay = layouts[mi]; if (!lay) return;
-    const matName = m.name || (t("matN") + (mi+1));
-    lay.slabs.forEach(s => {
-      const usedA = s.placed.reduce((a,q)=>a+q.w*q.h,0);
-      if (!s.placed.length) return;
-      // 板外框（DXF 里 y 向上，所以换算 y' = slabH - y - h）
-      dxfRect(out, "SLAB_EDGE", cursorX, 0, s.w, s.h);
-      dxfLabel(out, "SLAB_TEXT", cursorX, s.h + 1.2, 1.6,
-               (s.code || (t("slabN")+s.id)) + "  " + matName + "  " +
-               s.w.toFixed(2) + " x " + s.h.toFixed(2) + " " + uLabel() + "  " +
-               (usedA/(s.w*s.h)*100).toFixed(0) + "%");
-      s.placed.forEach(pc => {
-        const px = cursorX + pc.x, py = s.h - pc.y - pc.h;
-        dxfRect(out, "CUT", px, py, pc.w, pc.h);
-        const label = (pc.name||"") + " " + pc.w.toFixed(2) + "x" + pc.h.toFixed(2);
-        const th = Math.max(0.6, Math.min(1.8, pc.h * 0.18));
-        dxfLabel(out, "CUT_TEXT", px + 0.4, py + pc.h/2 - 0.3, th, label);
+  let cursorX=0;
+  mats.forEach((material,index)=>{
+    const materialName=material.name || t('matN')+(index+1);
+    layouts[index].slabs.forEach(slab=>{
+      const used=slab.placed.reduce((area,piece)=>area+piece.w*piece.h,0);
+      const rate=100*used/(slab.w*slab.h);
+      const title=`${slab.code}  ${materialName}  ${+slab.w.toFixed(6)} x ${+slab.h.toFixed(6)} in  ${rate.toFixed(1)}%`;
+      dxfRect(out,'SLAB_EDGE',cursorX,0,slab.w,slab.h);
+      dxfLabel(out,'TEXT',cursorX,slab.h+2,Math.min(1.8,slab.w/title.length),title);
+      dxfDimensions(out,cursorX,0,slab.w,slab.h,false);
+      slab.placed.forEach(piece=>{
+        const left=cursorX+piece.x,bottom=slab.h-piece.y-piece.h;
+        dxfRect(out,'CUT',left,bottom,piece.w,piece.h);
+        dxfDimensions(out,left,bottom,piece.w,piece.h,true);
+        const vertical=piece.h>piece.w;
+        const textHeight=Math.min(1.6,Math.min(piece.w,piece.h)*.13,Math.max(piece.w,piece.h)*.56/piece.name.length);
+        dxfLabel(out,'TEXT',left+piece.w*.59,bottom+piece.h*.59,textHeight,piece.name,vertical?90:0,true);
       });
-      cursorX += s.w + gap;
+      cursorX+=slab.w+16;
     });
   });
-  out.push("0","ENDSEC","0","EOF");
-  return out.join("\r\n") + "\r\n";
+  out.push('0','ENDSEC','0','EOF');
+  return out.join('\r\n')+'\r\n';
 }
 function exportDxf(){
   const txt = buildDxf();
@@ -836,6 +912,10 @@ $("#copyBtn").addEventListener("click", async () => {
   setTimeout(() => $("#copyBtn").textContent = t("copy"), 1800);
 });
 $("#saveBtn").addEventListener("click", exportOrder);
+window.addEventListener('beforeprint',()=>{
+  document.querySelectorAll('.printhead time').forEach(el=>el.textContent=new Date().toLocaleDateString('en-CA'));
+});
+$('#printBtn').addEventListener('click',()=>window.print());
 $("#dxfBtn").addEventListener("click", exportDxf);
 $("#openBtn").addEventListener("click", () => $("#openFile").click());
 $("#openFile").addEventListener("change", e => {
